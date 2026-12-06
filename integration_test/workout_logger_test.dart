@@ -58,6 +58,19 @@ void main() {
           '60',
         );
         await tester.enterText(find.byKey(const ValueKey('reps-0025-0')), '8');
+        await tester.tap(find.byKey(const ValueKey('complete-0025-0')));
+        await tester.pumpAndSettle();
+        expect(
+          container
+              .read(activeWorkoutProvider(uid))
+              .value!
+              .exercises
+              .single
+              .sets
+              .single
+              .isCompleted,
+          isTrue,
+        );
         await container.read(activeWorkoutProvider(uid).notifier).flush();
         final id = container.read(activeWorkoutProvider(uid)).value!.id;
 
@@ -78,6 +91,17 @@ void main() {
         expect(find.text('60'), findsOneWidget);
         expect(find.text('8'), findsOneWidget);
         expect(container.read(activeWorkoutProvider(uid)).value!.id, id);
+        expect(
+          container
+              .read(activeWorkoutProvider(uid))
+              .value!
+              .exercises
+              .single
+              .sets
+              .single
+              .isCompleted,
+          isTrue,
+        );
 
         await db.disableNetwork();
         await tester.ensureVisible(

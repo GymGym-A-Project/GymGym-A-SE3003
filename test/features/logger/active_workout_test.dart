@@ -40,6 +40,29 @@ void main() {
   tearDown(() => container.dispose());
 
   test(
+    'completion requires valid values, persists and resets after editing',
+    () async {
+      await active.start(routine(sets: 1));
+      expect(() => active.completeSet('1', '0'), throwsStateError);
+      await active.updateSet('1', '0', weight: '0', reps: '12');
+      await active.completeSet('1', '0');
+      final stored = (await store.read('alice'))!.exercises.single.sets.single;
+      expect(stored.isCompleted, isTrue);
+      expect(WorkoutSetDraft.fromJson(stored.toJson()).isCompleted, isTrue);
+      expect(
+        WorkoutSetDraft.fromJson({'id': 'old', 'weight': '0', 'reps': '12'})
+            .isCompleted,
+        isFalse,
+      );
+      await active.updateSet('1', '0', reps: '13');
+      expect(
+        (await store.read('alice'))!.exercises.single.sets.single.isCompleted,
+        isFalse,
+      );
+    },
+  );
+
+  test(
     'routine order and target sets are copied; empty fields stay empty',
     () async {
       await active.start(routine());

@@ -301,6 +301,13 @@ class _LoggerScreenState extends ConsumerState<LoggerScreen> {
                             ),
                             addSet: () =>
                                 _run(() => controller.addSet(e.exerciseId)),
+                            completeSet: (setId, previous) => _run(
+                              () => controller.completeSet(
+                                e.exerciseId,
+                                setId,
+                                previous: previous,
+                              ),
+                            ),
                             removeSet: (setId) => _run(
                               () => controller.removeSet(e.exerciseId, setId),
                             ),
@@ -350,7 +357,7 @@ class _WorkoutHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = GymColors.of(context);
     final sets = [for (final e in draft.exercises) ...e.sets];
-    final done = sets.where((s) => s.isValid).toList();
+    final done = sets.where((s) => s.isCompleted).toList();
     final volume = done.fold(
       0.0,
       (sum, s) => sum + s.parsedWeight! * s.parsedReps!,
@@ -427,6 +434,7 @@ class _ExerciseEditor extends StatelessWidget {
     required this.canRemove,
     required this.update,
     required this.addSet,
+    required this.completeSet,
     required this.removeSet,
     required this.removeExercise,
   });
@@ -437,6 +445,7 @@ class _ExerciseEditor extends StatelessWidget {
   final bool canRemove;
   final void Function(String, String?, String?) update;
   final VoidCallback addSet;
+  final void Function(String, SetEntry?) completeSet;
   final ValueChanged<String> removeSet;
   final VoidCallback removeExercise;
 
@@ -500,18 +509,13 @@ class _ExerciseEditor extends StatelessWidget {
                   ghostReps: i < previous.length ? '${previous[i].reps}' : null,
                   weightError: showErrors ? set.weightError : null,
                   repsError: showErrors ? set.repsError : null,
-                  completed: set.isValid,
+                  completed: set.isCompleted,
                   onWeightChanged: (value) => update(set.id, value, null),
                   onRepsChanged: (value) => update(set.id, null, value),
-                  onComplete: i < previous.length
-                      ? () => update(
-                          set.id,
-                          set.weight.isEmpty
-                              ? ghostWeight(previous[i].weightKg)
-                              : null,
-                          set.reps.isEmpty ? '${previous[i].reps}' : null,
-                        )
-                      : null,
+                  onComplete: () => completeSet(
+                    set.id,
+                    i < previous.length ? previous[i] : null,
+                  ),
                   onRemove: draft.sets.length > 1
                       ? () => removeSet(set.id)
                       : null,

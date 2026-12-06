@@ -6,7 +6,7 @@ import '../theme/gym_colors.dart';
 import 'ghost_number_field.dart';
 
 /// One set of an exercise: `# · kg · reps · ✓`. The row turns green once the
-/// set holds valid values.
+/// set has been explicitly confirmed with valid values.
 class SetRow extends StatelessWidget {
   const SetRow({
     super.key,
@@ -34,7 +34,7 @@ class SetRow extends StatelessWidget {
   final ValueChanged<String> onWeightChanged;
   final ValueChanged<String> onRepsChanged;
 
-  /// True when kg and reps are valid; paints the row green.
+  /// True after explicit confirmation; paints the row green.
   final bool completed;
 
   final Key? weightKey;
@@ -45,7 +45,7 @@ class SetRow extends StatelessWidget {
   final String? weightError;
   final String? repsError;
 
-  /// Confirms the ghost values; null hides the ✓ button.
+  /// Confirms entered values or hints; null disables the visible button.
   final VoidCallback? onComplete;
 
   /// Removes the set; null disables the button (last remaining set).
@@ -106,25 +106,16 @@ class SetRow extends StatelessWidget {
           ),
           SizedBox(
             width: Gap.touch,
-            child: onComplete == null
-                ? (completed
-                      ? Padding(
-                          padding: const EdgeInsets.only(top: 12),
-                          child: Icon(Icons.check, color: colors.success),
-                        )
-                      : null)
-                : IconButton(
-                    key: completeKey,
-                    tooltip: 'Complete set',
-                    onPressed: onComplete,
-                    style: IconButton.styleFrom(
-                      backgroundColor: completed
-                          ? colors.success
-                          : colors.surface2,
-                      foregroundColor: completed ? colors.bg : colors.success,
-                    ),
-                    icon: const Icon(Icons.check),
-                  ),
+            child: IconButton(
+              key: completeKey,
+              tooltip: 'Complete set',
+              onPressed: onComplete,
+              style: IconButton.styleFrom(
+                backgroundColor: completed ? colors.success : colors.surface2,
+                foregroundColor: completed ? colors.bg : colors.success,
+              ),
+              icon: const Icon(Icons.check),
+            ),
           ),
           IconButton(
             tooltip: 'Remove set',

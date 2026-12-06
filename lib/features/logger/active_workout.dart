@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/models/routine.dart';
+import '../../data/models/set_entry.dart';
 import '../../data/repositories/workout_session_repository.dart';
 import 'workout_draft.dart';
 import 'workout_draft_store.dart';
@@ -63,6 +64,42 @@ class ActiveWorkout extends AsyncNotifier<WorkoutDraft?> {
     String setId, {
     String? weight,
     String? reps,
+  }) => _writeSet(exerciseId, setId, weight: weight, reps: reps);
+
+  /// Accept hints only for missing fields, preserving explicit user input.
+  Future<void> completeSet(
+    String exerciseId,
+    String setId, {
+    SetEntry? previous,
+  }) {
+    final exercise = _editable.exercises.firstWhere(
+      (e) => e.exerciseId == exerciseId,
+    );
+    final set = exercise.sets.firstWhere((s) => s.id == setId);
+    final weight = set.weight.trim().isEmpty && previous != null
+        ? previous.weightKg.toString().replaceFirst(RegExp(r'\.0$'), '')
+        : set.weight;
+    final reps = set.reps.trim().isEmpty && previous != null
+        ? '${previous.reps}'
+        : set.reps;
+    if (!WorkoutSetDraft(id: setId, weight: weight, reps: reps).isValid) {
+      throw StateError('Enter valid kg and reps before completing this set.');
+    }
+    return _writeSet(
+      exerciseId,
+      setId,
+      weight: weight,
+      reps: reps,
+      completed: true,
+    );
+  }
+
+  Future<void> _writeSet(
+    String exerciseId,
+    String setId, {
+    String? weight,
+    String? reps,
+    bool completed = false,
   }) {
     final draft = _editable;
     return _save(
@@ -83,6 +120,7 @@ class ActiveWorkout extends AsyncNotifier<WorkoutDraft?> {
                         id: set.id,
                         weight: weight ?? set.weight,
                         reps: reps ?? set.reps,
+                        completed: completed,
                       ),
                 ],
               ),
