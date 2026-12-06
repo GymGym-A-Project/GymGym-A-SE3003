@@ -9,6 +9,7 @@ import 'package:gymgym_a/data/repositories/fake_routine_repository.dart';
 import 'package:gymgym_a/data/repositories/fake_workout_session_repository.dart';
 import 'package:gymgym_a/data/repositories/workout_session_providers.dart';
 import 'package:gymgym_a/features/history/exercise_history_screen.dart';
+import 'package:gymgym_a/features/history/workout_calendar.dart';
 
 import '../../helpers/routine_app.dart';
 
@@ -165,6 +166,37 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(ExerciseHistoryScreen), findsOneWidget);
+  });
+
+  testWidgets('the calendar tab highlights the completed workout days', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await pumpRoutineApp(
+      tester,
+      location: AppRoutes.history,
+      repository: FakeRoutineRepository(),
+      overrides: [
+        workoutSessionRepositoryProvider.overrideWithValue(
+          FakeWorkoutSessionRepository(sessions: _sessions),
+        ),
+        calendarClockProvider.overrideWithValue(() => DateTime(2026, 11, 20)),
+      ],
+    );
+
+    await tester.tap(find.text('Calendar'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('November 2026'), findsOneWidget);
+    expect(find.bySemanticsLabel('3 November 2026, 1 workout'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('10 November 2026, 1 workout'),
+      findsOneWidget,
+    );
+    // The unfinished workout on the 12th is not a workout day.
+    expect(find.bySemanticsLabel('12 November 2026'), findsOneWidget);
+    expect(find.text('2 workout days this month'), findsOneWidget);
+    semantics.dispose();
   });
 
   testWidgets('exercise history shows date-by-date max weight, best set and '

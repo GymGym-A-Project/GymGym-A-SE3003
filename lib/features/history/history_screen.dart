@@ -9,6 +9,7 @@ import '../../data/repositories/routine_providers.dart';
 import '../../data/repositories/workout_session_providers.dart';
 import 'exercise_progress.dart';
 import 'history_format.dart';
+import 'workout_calendar.dart';
 import '../../core/widgets/sign_out_button.dart';
 
 /// Completed workouts, newest first, and the exercises performed in them.
@@ -19,7 +20,7 @@ class HistoryScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final history = ref.watch(workoutHistoryProvider);
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('History'),
@@ -28,6 +29,7 @@ class HistoryScreen extends ConsumerWidget {
             tabs: [
               Tab(text: 'Sessions'),
               Tab(text: 'By exercise'),
+              Tab(text: 'Calendar'),
             ],
           ),
         ),
@@ -35,7 +37,11 @@ class HistoryScreen extends ConsumerWidget {
           data: (sessions) => sessions.isEmpty
               ? const Center(child: Text('No completed workouts yet'))
               : TabBarView(
-                  children: [_SessionList(sessions), _ExerciseList(sessions)],
+                  children: [
+                    _SessionList(sessions),
+                    _ExerciseList(sessions),
+                    WorkoutCalendar(sessions),
+                  ],
                 ),
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, _) => Center(child: Text('Could not load: $error')),
