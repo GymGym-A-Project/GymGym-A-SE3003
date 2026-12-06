@@ -4,10 +4,17 @@ import '../../data/models/workout_session.dart';
 
 /// Raw input is retained, including blank/invalid fields, across app restarts.
 class WorkoutSetDraft {
-  const WorkoutSetDraft({required this.id, this.weight = '', this.reps = ''});
+  const WorkoutSetDraft({
+    required this.id,
+    this.weight = '',
+    this.reps = '',
+    this.completed = false,
+  });
   final String id;
   final String weight;
   final String reps;
+  final bool completed;
+  bool get isCompleted => completed && isValid;
 
   double? get parsedWeight =>
       double.tryParse(weight.trim().replaceAll(',', '.'));
@@ -30,12 +37,18 @@ class WorkoutSetDraft {
     return SetEntry(weightKg: parsedWeight!, reps: parsedReps!);
   }
 
-  Map<String, dynamic> toJson() => {'id': id, 'weight': weight, 'reps': reps};
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'weight': weight,
+    'reps': reps,
+    'completed': completed,
+  };
   factory WorkoutSetDraft.fromJson(Map<String, dynamic> json) =>
       WorkoutSetDraft(
         id: json['id'] as String,
         weight: json['weight'] as String,
         reps: json['reps'] as String,
+        completed: json['completed'] == true,
       );
 }
 

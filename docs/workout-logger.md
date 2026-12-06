@@ -11,6 +11,26 @@ session. Keep at least one set per exercise and 1–15 distinct exercises.
 
 ## Device persistence and completion
 
+### Per-set completion (CR-04, issue #55)
+
+Every set, including a first workout and a newly added exercise or set, has a
+**Complete set** control. It accepts valid entered kg/reps; when previous values
+exist, only blank fields are filled from those hints. Invalid input shows a
+message and is never marked complete. Confirmed sets turn green and contribute
+to the live confirmed-set/volume counters. Editing either field clears the
+confirmation. Confirmation is stored with the user-scoped device draft and
+restored after restart; older drafts without this field load as unconfirmed.
+
+**Finish workout** continues to validate and save all entered sets, including
+valid sets not individually confirmed. The per-set control provides explicit
+progress feedback without dropping otherwise valid input at finish.
+
+Tests: `logger_screen_test.dart` covers first-workout validation and new
+exercise/set confirmation; `active_workout_test.dart` covers persistence,
+backward-compatible drafts and clearing confirmation after edits. The native
+`workout_logger_test.dart` additionally checks restoration of confirmation from
+Android preferences.
+
 The user-scoped `WorkoutDraftStore` serializes raw entries to device preferences
 after each change, including incomplete or invalid input. Writes are serialized
 to prevent an earlier keystroke from overwriting a later one. A new application

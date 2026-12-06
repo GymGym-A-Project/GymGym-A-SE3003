@@ -179,8 +179,99 @@ void main() {
     await tester.enterText(find.byKey(const ValueKey('weight-1-0')), '60');
     await tester.enterText(find.byKey(const ValueKey('reps-1-0')), '8');
     await tester.pumpAndSettle();
+    expect(find.text('0 / 1'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('complete-1-0')));
+    await tester.pumpAndSettle();
     expect(find.text('1 / 1'), findsOneWidget);
     expect(find.text('480 kg'), findsOneWidget);
+  });
+
+  testWidgets(
+    'first workout has completion control; invalid values cannot confirm',
+    (tester) async {
+      final store = MemoryWorkoutDraftStore();
+      await pumpLogger(tester, store: store);
+      await tester.tap(find.byKey(const ValueKey('start-workout')));
+      await tester.pumpAndSettle();
+      final complete = find.byKey(const ValueKey('complete-1-0'));
+      expect(complete, findsOneWidget);
+      await tester.tap(complete);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Enter valid kg and reps before completing this set.'),
+        findsOneWidget,
+      );
+      expect(
+        (await store.read('test-user'))!
+            .exercises
+            .single
+            .sets
+            .single
+            .isCompleted,
+        isFalse,
+      );
+      await tester.enterText(find.byKey(const ValueKey('weight-1-0')), '0');
+      await tester.enterText(find.byKey(const ValueKey('reps-1-0')), '12');
+      await tester.tap(complete);
+      await tester.pumpAndSettle();
+      expect(
+        (await store.read('test-user'))!
+            .exercises
+            .single
+            .sets
+            .single
+            .isCompleted,
+        isTrue,
+      );
+      await tester.enterText(find.byKey(const ValueKey('reps-1-0')), '13');
+      await tester.pumpAndSettle();
+      expect(
+        (await store.read('test-user'))!
+            .exercises
+            .single
+            .sets
+            .single
+            .isCompleted,
+        isFalse,
+      );
+    },
+  );
+
+  testWidgets('new exercise and new set can complete without previous values', (
+    tester,
+  ) async {
+    final store = MemoryWorkoutDraftStore();
+    await pumpLogger(tester, store: store);
+    await tester.tap(find.byKey(const ValueKey('start-workout')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add exercises (1/15)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lat Pulldown'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('complete-2-0')));
+    await tester.enterText(find.byKey(const ValueKey('weight-2-0')), '30');
+    await tester.enterText(find.byKey(const ValueKey('reps-2-0')), '10');
+    await tester.tap(find.byKey(const ValueKey('complete-2-0')));
+    await tester.pumpAndSettle();
+    expect(
+      (await store.read('test-user'))!.exercises.last.sets.single.isCompleted,
+      isTrue,
+    );
+    await tester.ensureVisible(find.text('Add set').last);
+    await tester.tap(find.text('Add set').last);
+    await tester.pumpAndSettle();
+    final setId = (await store.read('test-user'))!.exercises.last.sets.last.id;
+    await tester.ensureVisible(find.byKey(ValueKey('complete-2-$setId')));
+    await tester.enterText(find.byKey(ValueKey('weight-2-$setId')), '35');
+    await tester.enterText(find.byKey(ValueKey('reps-2-$setId')), '8');
+    await tester.tap(find.byKey(ValueKey('complete-2-$setId')));
+    await tester.pumpAndSettle();
+    expect(
+      (await store.read('test-user'))!.exercises.last.sets.last.isCompleted,
+      isTrue,
+    );
   });
 
   testWidgets('small phone fits validation messages and bodyweight input', (

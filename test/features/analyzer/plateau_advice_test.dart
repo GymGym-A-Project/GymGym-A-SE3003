@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gymgym_a/data/auth/auth_providers.dart';
 import 'package:gymgym_a/data/exercise_catalog.dart';
 import 'package:gymgym_a/features/analyzer/analyzer_screen.dart';
 import 'package:gymgym_a/features/analyzer/plateau_advice.dart';
@@ -110,7 +112,14 @@ void main() {
   testWidgets('analyzer entry always displays the mandatory advisory', (
     tester,
   ) async {
-    await tester.pumpWidget(const MaterialApp(home: AnalyzerScreen()));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authStateProvider.overrideWith((ref) => Stream.value(null)),
+        ],
+        child: const MaterialApp(home: AnalyzerScreen()),
+      ),
+    );
     expect(find.text(plateauDisclaimer), findsOneWidget);
   });
 }

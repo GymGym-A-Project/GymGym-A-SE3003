@@ -2,8 +2,8 @@
 
 The rule engine owns the plateau decision. This proxy only explains an already
 detected plateau and suggests 2–3 exercises from a caller-selected catalog subset.
-It never writes workouts or changes the rule result. US-13/US-15 still own the
-30-day rule engine, alternative selection and the complete analyzer workflow.
+It never writes workouts or changes the rule result. US-14 now supplies the
+Android request/result flow; US-13 still owns the deterministic plateau decision.
 
 ## HTTP contract
 
@@ -39,25 +39,66 @@ with fewer than two valid alternatives, missing/oversized explanation,
 truncation, blocking, invalid JSON or an HTTP failure yields deterministic
 fallback. Fallback uses up to three valid requested IDs in request order; an
 invalid request with fewer candidates can return fewer. These are library
-choices, not a claim of medical suitability. US-15 must choose the subset by the
-appropriate local exercise relationship.
+choices, not a claim of medical suitability. The client selects alternatives
+from the same primary muscle group, excluding exercises already in the current
+30-day history. It resolves all display names from the local catalog.
 
 The upstream operation, including body decoding, races a 4,000 ms timer and is
 aborted on timeout even if a transport ignores abort. This bounds model wait;
 it does **not** guarantee a <5 s end-to-end interaction through network latency,
 Auth verification or a cold start. That acceptance measurement remains open.
 
-## Flutter handoff
+## Flutter integration and US-13 handoff
 
-Build the body with `plateauRequest`; never send `WorkoutSession.toJson()` or a
-user object. US-15 should obtain an ID token separately for the HTTP header,
-enforce a client timeout, and use `PlateauAdvice.fromJson` for success and local
-fallback. The result resolves exercise names through the local catalog again.
-Render `PlateauAdviceCard` for both AI and fallback results: the app always shows
-**Advisory only - not medical or coaching advice**, regardless of server text,
-and alternatives link to catalog details. The analyzer entry also displays this
-notice. The current analyzer is explicitly unavailable until the engine and
-request flow are connected; this PR does not claim a working end-to-end AI tab.
+`plateau_review.dart` prepares completed workouts in the last 30 days, ordered
+oldest first. Future and unfinished sessions are excluded. The local
+`PlateauRuleEngine.stalledExerciseIds(sessions, now: now)` adapter returns flagged
+exercise IDs. **Berat must implement this interface with the US-13 rule engine
+and replace the null `plateauRuleEngineProvider` default.** US-15 is the calendar
+story, not this integration. The default null adapter deliberately produces no
+plateau claim and no AI request until the real engine is delivered.
+
+The UI renders one result per known flagged exercise. An explicit **Explain
+plateau** tap calls `PlateauAdviceClient`; the Firebase ID token goes only in the
+Authorization header. The body is rebuilt through `plateauRequest`, never
+`WorkoutSession.toJson()`. Bodyweight-only history uses total reps as the numeric
+volume metric, matching D-4. A 4,500 ms client deadline covers token retrieval,
+connection and response-body decoding. Late token completion cannot start an
+HTTP request. Redirects are refused, responses are bounded to 64 KiB and the
+per-request HTTP client is closed on completion/timeout.
+
+Missing configuration/authentication, offline/HTTP failures, malformed or
+oversized responses, and timeout all show deterministic local catalog
+alternatives. They do not change the local rule finding. The app always shows
+**Advisory only - not medical or coaching advice** on AI and fallback results.
+Alternative buttons open the exercise detail route. In-flight result state is
+keyed by UID, exercise, metrics and allowed IDs, so it is discarded when the
+account or source finding changes.
+
+Client/widget tests use a fixed **fixture adapter**, explicitly not the US-13
+algorithm. These tests demonstrate the integration boundary; they do not claim
+that TC-P01-TC-P10 or the complete real-engine analyzer have passed.
+
+### No-billing local demo
+
+Use the existing ignored `functions/.secret.local` for `GEMINI_API_KEY` and
+`functions/.env.local` for the server-only `GEMINI_MODEL`. Start Auth, Firestore
+and Functions emulators, then launch Android with:
+
+```powershell
+flutter run --dart-define=USE_FIREBASE_EMULATORS=true
+```
+
+The client uses `http://10.0.2.2:5001/gymgym-a/europe-west1/explainPlateau` by
+default on an Android emulator. `FIREBASE_EMULATOR_HOST` and
+`FIREBASE_FUNCTIONS_PORT` can override local addressing; adb-reverse setups use
+`FIREBASE_EMULATOR_HOST=127.0.0.1`. Plain HTTP is allowed by the client only in
+debug emulator mode and only for loopback/Android-host addresses.
+
+A release build makes no production proxy request unless an HTTPS
+`PLATEAU_PROXY_URL` is explicitly supplied with `--dart-define`. Without it the
+local fallback works. No billing upgrade or production deployment is part of
+this student MVP integration. The Gemini key is never a Dart define or APK asset.
 
 ## Configuration and release
 
@@ -81,6 +122,24 @@ billing or secret was changed. A missing key returns a local fallback when the
 function can start; provisioning a bound secret is still required for deployment.
 
 ## Verification
+
+### Checkpoint integration verified on 6 December 2026
+
+- Flutter regression: **226/226**, fatal-info analysis and format clean.
+- Functions: **11/11**. Existing nested-PII/whitelist tests still pass.
+- Android API 36.1 logger acceptance: **1/1**, including confirmation restored
+  from native device preferences, offline finish and server sync.
+- Android API 36.1 proxy acceptance: **1/1**, with real local Auth/Firestore/
+  Functions and the actual local Gemini key. The request returned HTTP 200 and
+  `source=gemini`; tap-to-result was **3,515 ms** after warming local function/Auth
+  initialization. Request-body assertions exclude session/routine identifiers
+  and email. The API key remains server-only and is not logged.
+
+This is one warmed debug integration sample with a fixed fixture rule decision.
+It does not close the real US-13 detection, ten-run profile latency criterion,
+or production deployment. The two native tests are
+`integration_test/workout_logger_test.dart` and
+`integration_test/plateau_proxy_test.dart`.
 
 ```powershell
 cd functions

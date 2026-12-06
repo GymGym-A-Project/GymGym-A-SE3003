@@ -86,9 +86,15 @@ void main() {
     );
   });
 
-  testWidgets('without a previous value there is no ✓ button', (tester) async {
+  testWidgets('completion control stays visible when no handler is supplied', (
+    tester,
+  ) async {
     await _pump(tester, ghost: false);
-    expect(find.byKey(const ValueKey('c')), findsNothing);
+    expect(find.byKey(const ValueKey('c')), findsOneWidget);
+    expect(
+      tester.widget<IconButton>(find.byKey(const ValueKey('c'))).onPressed,
+      isNull,
+    );
     expect(find.byTooltip('Remove set'), findsOneWidget);
     await tester.enterText(find.byKey(const ValueKey('w')), '0');
     await tester.enterText(find.byKey(const ValueKey('r')), '12');
