@@ -6,6 +6,7 @@ import '../../data/models/workout_session.dart';
 import '../../data/repositories/workout_session_providers.dart';
 import '../history/exercise_progress.dart';
 import 'plateau_advice.dart';
+import 'plateau_rules.dart';
 
 /// US-13 supplies this local-only decision. No model is allowed to set flags.
 abstract interface class PlateauRuleEngine {
@@ -15,8 +16,10 @@ abstract interface class PlateauRuleEngine {
   });
 }
 
-/// Replace null with the US-13 implementation when its acceptance tests pass.
-final plateauRuleEngineProvider = Provider<PlateauRuleEngine?>((ref) => null);
+/// US-13 rules by default; tests may override with a fixture or null.
+final plateauRuleEngineProvider = Provider<PlateauRuleEngine?>(
+  (ref) => const AppPlateauRules(),
+);
 final plateauClockProvider = Provider<DateTime Function()>(
   (ref) => DateTime.now,
 );
