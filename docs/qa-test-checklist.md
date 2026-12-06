@@ -131,12 +131,12 @@ M3 regression on 19.11.2026 (`main` @ `edc3c0b`): `flutter test` 189/189, Firest
 
 | Test ID | Criterion | Type | How to run / perform | Covering test | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| QA-WP07-01 | Plateau rule: an exercise is flagged when neither its max weight nor its total volume increases over ≥ 3 sessions in the last 30 days. Validated against the 10 synthetic datasets `TC-P01`–`TC-P10` (progressing, stalled, deload, irregular; assumption **A-05**). | unit | — | — (see [dataset table](#synthetic-30-day-plateau-datasets-wp-07--a-05)) | Not yet implemented — Sprint 3 |
+| QA-WP07-01 | Plateau rule: an exercise is flagged when neither its max weight nor its total volume increases over ≥ 3 sessions in the last 30 days. Validated against the 10 synthetic datasets `TC-P01`–`TC-P10` (progressing, stalled, deload, irregular; assumption **A-05**). | unit | `flutter test test/features/analyzer/plateau_rules_test.dart` | `plateau_rules_test.dart`: one test per `TC-P01`–`TC-P10`, the D-4 sibling `TC-P09b`, plus stall-after-progress, unfinished/future sessions, input order and empty history; `AppPlateauRules` is the default `plateauRuleEngineProvider` | Automated ✅ (CI) |
 | QA-WP07-02 | The AI explanation and 2–3 library-verified alternatives arrive in **< 5 s** end to end (app → proxy → Gemini → app). | performance, manual-emulator | Profile build with a real `GEMINI_API_KEY` in the Functions emulator; time from tap to rendered result, 10 runs. | — (spike measured 1.8 s for the proxy alone) | Not yet implemented — Sprint 3 |
 | QA-WP07-03 | Hallucinated exercise IDs are discarded by the 152-ID whitelist. | unit | `cd functions && npm test` | `index.test.js`: unknown, unrequested, current and duplicate IDs filtered; Flutter response resolves local names | Automated ✅ (Functions CI) |
 | QA-WP07-04 | The proxy whitelist (`functions/exercise_ids.json`) contains exactly the 152 IDs in `assets/data/exercises.json`. | unit | `cd functions && npm test` | `index.test.js`: exact 152-ID catalog parity and uniqueness | Automated ✅ (Functions CI) |
 | QA-WP07-05 | The proxy aborts after **4 s** and returns a fallback, both on timeout and on an upstream error or missing key. | unit | `cd functions && npm test` | `index.test.js`: stuck body reader, missing key, HTTP errors, invalid/blocked/truncated output | Automated ✅ (Functions CI); <5 s live end-to-end latency remains QA-WP07-02 |
-| QA-WP07-06 | Offline or proxy failure: the app still shows the rule-based plateau result plus alternatives taken from the local catalog. | widget, integration | `flutter test test/features/analyzer/` | `analyzer_screen_test.dart`, `plateau_advice_client_test.dart`: missing endpoint, offline, HTTP failures, token/body deadline and unchanged local finding | Partial — automated request/UI boundary covered with a fixture rule adapter; real US-13 acceptance remains open |
+| QA-WP07-06 | Offline or proxy failure: the app still shows the rule-based plateau result plus alternatives taken from the local catalog. | widget, integration | `flutter test test/features/analyzer/` | `analyzer_screen_test.dart`, `plateau_advice_client_test.dart`: missing endpoint, offline, HTTP failures, token/body deadline and unchanged local finding | Partial — automated request/UI boundary covered with a fixture rule adapter; the real US-13 engine is now the app default, native run with it still to record |
 | QA-WP07-07 | PII (name, email, uid) is stripped before the proxy builds the prompt (risk **R-04**). | unit | `cd functions && npm test` | `index.test.js`: allowlist projection drops nested PII, unknown strings and metadata; UID authorizes HTTP only | Automated ✅ (Functions CI) |
 | QA-WP07-08 | The app client sends no PII in the request body, including inside nested objects. | unit, integration | `flutter test test/features/analyzer/`; native `integration_test/plateau_proxy_test.dart` | `plateau_advice_test.dart`, `plateau_advice_client_test.dart`, `analyzer_screen_test.dart`: typed projection through HTTP, token in header only, late responses discarded across sign out | Partial — client HTTP/UI boundary tested; full real-engine workflow awaits US-13. US-15 is the calendar story. |
 | QA-WP07-09 | The "Advisory only - not medical or coaching advice" notice is shown with every AI/plateau result. | widget | `flutter test test/features/analyzer/` | `plateau_advice_test.dart`, `analyzer_screen_test.dart`: AI/fallback/request UI always displays app-owned notice | Automated UI boundary; full US-13 rule-engine acceptance remains separate |
@@ -153,7 +153,7 @@ M3 regression on 19.11.2026 (`main` @ `edc3c0b`): `flutter test` 189/189, Firest
 
 ## Synthetic 30-day plateau datasets (WP-07 / A-05)
 
-These 10 datasets are the fixed inputs for QA-WP07-01. Each must become one unit test case for the rule engine in Sprint 3. Volume = Σ(`weightKg` × `reps`) per session.
+These 10 datasets are the fixed inputs for QA-WP07-01. Each is one unit test case in `test/features/analyzer/plateau_rules_test.dart`. Rule: per exercise, sessions are read oldest first; a session improves when it beats the best max weight **or** the best volume so far; the exercise is flagged when ≥ 3 sessions (the last improvement and the sessions after it) show no improvement. Volume = Σ(`weightKg` × `reps`) per session.
 
 | Case ID | Category | Scenario | 30-day session pattern (weight × reps × sets) | Expected flag | Rationale |
 | :--- | :--- | :--- | :--- | :---: | :--- |
@@ -168,7 +168,7 @@ These 10 datasets are the fixed inputs for QA-WP07-01. Each must become one unit
 | `TC-P09` | Stalled | Bodyweight stagnation | `0 kg × 12 × 3` → `0 × 12 × 3` → `0 × 11 × 3` | `true` | No increase in load or reps |
 | `TC-P10` | Irregular | Two exercises in one log | `0025` stalled for 3 sessions; `0033` progresses in weight | `0025: true`, `0033: false` | Each `exerciseId` is evaluated independently |
 
-> **PO decision D-4 (TC-P09, #23, 19.11.2026):** for bodyweight exercises (every set `weightKg = 0`) the plateau rule uses **total reps** (Σ `reps`) as the volume. TC-P09 stays `true` (12 → 12 → 11 reps). In Sprint 3 it gets a sibling case where reps rise from 12 to 15, with the expected flag `false`.
+> **PO decision D-4 (TC-P09, #23, 19.11.2026):** for bodyweight exercises (every set `weightKg = 0`) the plateau rule uses **total reps** (Σ `reps`) as the volume. TC-P09 stays `true` (12 → 12 → 11 reps). Its sibling case `TC-P09b` (12 → 13 → 15 reps) expects `false`; both are automated.
 
 ---
 
