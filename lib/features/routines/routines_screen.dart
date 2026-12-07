@@ -25,7 +25,14 @@ class RoutinesScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Routines'),
-        actions: const [SignOutButton()],
+        actions: [
+          IconButton(
+            tooltip: 'Starter programs',
+            onPressed: () => context.go(AppRoutes.routineStarters),
+            icon: const Icon(Icons.library_add_outlined),
+          ),
+          const SignOutButton(),
+        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => context.go(AppRoutes.routineNew),
@@ -36,7 +43,19 @@ class RoutinesScreen extends ConsumerWidget {
           .watch(routineListProvider)
           .when(
             data: (routines) => routines.isEmpty
-                ? const Center(child: Text('No routines yet'))
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text('No routines yet'),
+                        TextButton(
+                          onPressed: () =>
+                              context.go(AppRoutes.routineStarters),
+                          child: const Text('Browse starter programs'),
+                        ),
+                      ],
+                    ),
+                  )
                 : _RoutineList(routines),
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (error, _) => Center(child: Text('Could not load: $error')),
