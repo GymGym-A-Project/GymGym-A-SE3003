@@ -13,6 +13,7 @@ import '../features/logger/logger_screen.dart';
 import '../features/routines/routine_create_screen.dart';
 import '../features/routines/routine_detail_screen.dart';
 import '../features/routines/routines_screen.dart';
+import '../features/routines/starter_programs_screen.dart';
 import 'widgets/app_shell.dart';
 
 abstract final class AppRoutes {
@@ -20,6 +21,7 @@ abstract final class AppRoutes {
   static const exercises = '/exercises';
   static const routines = '/routines';
   static const routineNew = '$routines/new';
+  static const routineStarters = '$routines/starters';
   static const logger = '/logger';
   static const history = '/history';
   static const analyzer = '/analyzer';
@@ -88,10 +90,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             AppRoutes.routines,
             const RoutinesScreen(),
             routes: [
-              // Must stay above ':id', which would also match 'new'.
+              // Must stay above ':id', which would also match 'new' and
+              // 'starters'.
               GoRoute(
                 path: 'new',
                 builder: (context, state) => const RoutineCreateScreen(),
+              ),
+              GoRoute(
+                path: 'starters',
+                builder: (context, state) => const StarterProgramsScreen(),
               ),
               GoRoute(
                 path: ':id',
