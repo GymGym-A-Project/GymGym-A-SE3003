@@ -18,24 +18,27 @@ class FakeWorkoutSessionRepository implements WorkoutSessionRepository {
 
   @override
   void dispose() => unawaited(_failures.close());
-  final Set<StreamController<List<WorkoutSession>>> _listeners = {};
+  final Map<StreamController<List<WorkoutSession>>, DateTime?> _listeners = {};
 
-  List<WorkoutSession> _snapshot() {
-    final sessions = _sessions.values.toList()
-      ..sort((a, b) {
-        final time = b.startedAt.compareTo(a.startedAt);
-        return time == 0 ? a.id.compareTo(b.id) : time;
-      });
+  List<WorkoutSession> _snapshot(DateTime? since) {
+    final sessions =
+        _sessions.values
+            .where((s) => since == null || !s.startedAt.isBefore(since))
+            .toList()
+          ..sort((a, b) {
+            final time = b.startedAt.compareTo(a.startedAt);
+            return time == 0 ? a.id.compareTo(b.id) : time;
+          });
     return List.unmodifiable(sessions);
   }
 
   @override
-  Stream<List<WorkoutSession>> watch() {
+  Stream<List<WorkoutSession>> watch({DateTime? since}) {
     late final StreamController<List<WorkoutSession>> controller;
     controller = StreamController<List<WorkoutSession>>(
       onListen: () {
-        _listeners.add(controller);
-        controller.add(_snapshot());
+        _listeners[controller] = since;
+        controller.add(_snapshot(since));
       },
       onCancel: () {
         _listeners.remove(controller);
@@ -45,9 +48,8 @@ class FakeWorkoutSessionRepository implements WorkoutSessionRepository {
   }
 
   void _publish() {
-    final snapshot = _snapshot();
-    for (final listener in _listeners) {
-      listener.add(snapshot);
+    for (final MapEntry(key: listener, value: since) in _listeners.entries) {
+      listener.add(_snapshot(since));
     }
   }
 
@@ -55,7 +57,8 @@ class FakeWorkoutSessionRepository implements WorkoutSessionRepository {
   Future<WorkoutSession?> get(String id) async => _sessions[id];
 
   @override
-  Future<List<WorkoutSession>> getCached() async => _snapshot();
+  Future<List<WorkoutSession>> getCached({DateTime? since}) async =>
+      _snapshot(since);
 
   @override
   Future<void> save(WorkoutSession session) async {

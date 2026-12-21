@@ -48,10 +48,13 @@ final _sessions = [
   }, finished: false),
 ];
 
+final _now = DateTime(2026, 11, 20, 12);
+
 Future<void> _pumpHistory(
   WidgetTester tester, {
   List<WorkoutSession> sessions = const [],
   String location = AppRoutes.history,
+  FakeWorkoutSessionRepository? sessionRepository,
 }) => pumpRoutineApp(
   tester,
   location: location,
@@ -69,10 +72,36 @@ Future<void> _pumpHistory(
   ),
   overrides: [
     workoutSessionRepositoryProvider.overrideWithValue(
-      FakeWorkoutSessionRepository(sessions: sessions),
+      sessionRepository ?? FakeWorkoutSessionRepository(sessions: sessions),
     ),
+    workoutClockProvider.overrideWithValue(() => _now),
+    calendarClockProvider.overrideWithValue(() => _now),
   ],
 );
+
+final _oldSession = WorkoutSession(
+  id: 'old',
+  routineId: 'push',
+  startedAt: DateTime(2026, 10, 5, 18),
+  finishedAt: DateTime(2026, 10, 5, 19),
+  exercises: [
+    WorkoutExercise(exerciseId: '2', sets: [_set(50, 10)]),
+  ],
+);
+
+/// Remembers the lower date bound of every live query.
+class _RecordingRepository extends FakeWorkoutSessionRepository {
+  _RecordingRepository(List<WorkoutSession> sessions)
+    : super(sessions: sessions);
+
+  final watched = <DateTime?>[];
+
+  @override
+  Stream<List<WorkoutSession>> watch({DateTime? since}) {
+    watched.add(since);
+    return super.watch(since: since);
+  }
+}
 
 void main() {
   testWidgets('shows an empty state without completed workouts', (
@@ -87,7 +116,10 @@ void main() {
       ],
     );
 
-    expect(find.text('No completed workouts yet'), findsOneWidget);
+    expect(
+      find.text('No completed workouts in the last 30 days'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('lists completed sessions newest first, without unfinished '
@@ -127,14 +159,11 @@ void main() {
     tester,
   ) async {
     final repository = FakeWorkoutSessionRepository();
-    await pumpRoutineApp(
-      tester,
-      location: AppRoutes.history,
-      overrides: [
-        workoutSessionRepositoryProvider.overrideWithValue(repository),
-      ],
+    await _pumpHistory(tester, sessionRepository: repository);
+    expect(
+      find.text('No completed workouts in the last 30 days'),
+      findsOneWidget,
     );
-    expect(find.text('No completed workouts yet'), findsOneWidget);
 
     await repository.save(
       _session('w1', 3, {
@@ -172,17 +201,7 @@ void main() {
     tester,
   ) async {
     final semantics = tester.ensureSemantics();
-    await pumpRoutineApp(
-      tester,
-      location: AppRoutes.history,
-      repository: FakeRoutineRepository(),
-      overrides: [
-        workoutSessionRepositoryProvider.overrideWithValue(
-          FakeWorkoutSessionRepository(sessions: _sessions),
-        ),
-        calendarClockProvider.overrideWithValue(() => DateTime(2026, 11, 20)),
-      ],
-    );
+    await _pumpHistory(tester, sessions: _sessions);
 
     await tester.tap(find.text('Calendar'));
     await tester.pumpAndSettle();
@@ -197,6 +216,65 @@ void main() {
     expect(find.bySemanticsLabel('12 November 2026'), findsOneWidget);
     expect(find.text('2 workout days this month'), findsOneWidget);
     semantics.dispose();
+  });
+
+  testWidgets('older workouts appear only in the calendar, which alone reads '
+      'the whole history', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final repository = _RecordingRepository([
+      _oldSession,
+      _session('w2', 10, {
+        '1': [_set(65, 5)],
+      }),
+    ]);
+    await _pumpHistory(tester, sessionRepository: repository);
+
+    expect(find.text('Last 30 days'), findsOneWidget);
+    expect(find.text('10 Nov 2026'), findsOneWidget);
+    expect(find.text('5 Oct 2026'), findsNothing);
+    expect(repository.watched, [
+      _now.toUtc().subtract(const Duration(days: 30)),
+    ]);
+
+    await tester.tap(find.text('By exercise'));
+    await tester.pumpAndSettle();
+    expect(find.text('Bench Press'), findsOneWidget);
+    expect(find.text('Lat Pulldown'), findsNothing);
+
+    await tester.tap(find.text('Calendar'));
+    await tester.pumpAndSettle();
+    expect(repository.watched, contains(null));
+    await tester.tap(find.byTooltip('Previous month'));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('5 October 2026, 1 workout'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('the calendar stays reachable without recent workouts', (
+    tester,
+  ) async {
+    await _pumpHistory(tester, sessions: [_oldSession]);
+    expect(
+      find.text('No completed workouts in the last 30 days'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Calendar'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(WorkoutCalendar), findsOneWidget);
+  });
+
+  testWidgets('exercise history leaves out sets older than 30 days', (
+    tester,
+  ) async {
+    await _pumpHistory(
+      tester,
+      sessions: [_oldSession],
+      location: AppRoutes.exerciseHistory('2'),
+    );
+
+    expect(find.text('No sets logged in the last 30 days'), findsOneWidget);
   });
 
   testWidgets('exercise history shows date-by-date max weight, best set and '
@@ -250,7 +328,7 @@ void main() {
       location: AppRoutes.exerciseHistory('99'),
     );
 
-    expect(find.text('No sets logged yet'), findsOneWidget);
+    expect(find.text('No sets logged in the last 30 days'), findsOneWidget);
     expect(find.text('Exercise history'), findsOneWidget);
   });
 }

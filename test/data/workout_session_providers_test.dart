@@ -83,4 +83,34 @@ void main() {
     final history = container.read(workoutHistoryProvider).requireValue;
     expect(history.map((session) => session.id), ['new', 'old']);
   });
+
+  test('recent history covers exactly the last 30 days', () async {
+    final repository = FakeWorkoutSessionRepository(
+      sessions: [
+        _session('edge', 10),
+        _session('day-31', 9),
+        _session('recent', 20),
+        _session('running', 21, finished: false),
+      ],
+    );
+    final container = ProviderContainer(
+      overrides: [
+        workoutSessionRepositoryProvider.overrideWithValue(repository),
+        workoutClockProvider.overrideWithValue(
+          () => DateTime.utc(2026, 12, 10, 18),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    final history = container.listen(recentWorkoutHistoryProvider, (_, _) {});
+    List<String> ids() =>
+        history.read().requireValue.map((session) => session.id).toList();
+    await pumpEventQueue();
+    expect(ids(), ['recent', 'edge']);
+
+    await repository.save(_session('older', 1));
+    await repository.save(_session('later', 25));
+    await pumpEventQueue();
+    expect(ids(), ['later', 'recent', 'edge']);
+  });
 }

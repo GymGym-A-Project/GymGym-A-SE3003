@@ -118,51 +118,35 @@ void main() {
     await db.disableNetwork();
     try {
       final windowStart = now.subtract(const Duration(days: 30));
-      final samples = <int>[];
-      for (var run = 0; run < 10; run++) {
-        final timer = Stopwatch()..start();
-        final cached = await repository.getCached();
-        final window = cached
-            .where((s) => !s.startedAt.isBefore(windowStart))
-            .toList();
-        timer.stop();
-        expect(cached, hasLength(60));
-        expect(window, hasLength(30));
-        samples.add(timer.elapsedMicroseconds);
+      // The live query behind the history and analyzer screens (up to its first
+      // result) and the one-off cache read. The same reads without a bound are
+      // logged as the baseline from before #70 and are not checked.
+      final paths = <String, Future<List<WorkoutSession>> Function()>{
+        'watch-all': () => repository.watch().first,
+        'getCached-all': repository.getCached,
+        'watch-30d': () => repository.watch(since: windowStart).first,
+        'getCached-30d': () => repository.getCached(since: windowStart),
+      };
+      final medians = <String, double>{};
+      for (final MapEntry(key: path, value: read) in paths.entries) {
+        final samples = <int>[];
+        for (var run = 0; run < 10; run++) {
+          final timer = Stopwatch()..start();
+          final sessions = await read();
+          timer.stop();
+          expect(sessions, hasLength(path.endsWith('-30d') ? 30 : 60));
+          samples.add(timer.elapsedMicroseconds);
+        }
+        medians[path] = _medianUs(samples);
+        debugPrint(
+          'QA_WP06_04_TIMING path=app-$path mode=$_mode cached=60 '
+          'medianUs=${medians[path]} samplesUs=$samples',
+        );
       }
-      final median = _medianUs(samples);
-      debugPrint(
-        'QA_WP06_04_TIMING path=app-getCached-then-filter mode=$_mode '
-        'cached=60 window=30 medianUs=$median samplesUs=$samples',
-      );
-
-      // The M1 spike's method: a 30-day range query served by the cache.
-      final workouts = db
-          .collection('users')
-          .doc(auth.currentUser!.uid)
-          .collection('workouts');
-      final rangeSamples = <int>[];
-      for (var run = 0; run < 10; run++) {
-        final timer = Stopwatch()..start();
-        final snapshot = await workouts
-            .where(
-              'startedAt',
-              isGreaterThanOrEqualTo: Timestamp.fromDate(windowStart),
-            )
-            .orderBy('startedAt', descending: true)
-            .get(const GetOptions(source: Source.cache));
-        timer.stop();
-        expect(snapshot.docs, hasLength(30));
-        rangeSamples.add(timer.elapsedMicroseconds);
+      for (final MapEntry(key: path, value: median) in medians.entries) {
+        if (!path.endsWith('-30d')) continue;
+        expect(median, lessThan(50000), reason: path);
       }
-      final rangeMedian = _medianUs(rangeSamples);
-      debugPrint(
-        'QA_WP06_04_TIMING path=cache-range-query mode=$_mode cached=60 '
-        'window=30 medianUs=$rangeMedian samplesUs=$rangeSamples',
-      );
-      // QA-WP06-04 is defined as the cache query. The app path above is
-      // logged for the follow-up in the QA test-run log, not asserted.
-      expect(rangeMedian, lessThan(50000));
     } finally {
       await db.enableNetwork();
     }

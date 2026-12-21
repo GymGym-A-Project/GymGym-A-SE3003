@@ -5,8 +5,10 @@ import '../../data/exercise_catalog.dart';
 import '../../data/repositories/workout_session_providers.dart';
 import 'exercise_progress.dart';
 import 'history_format.dart';
+import 'recent_window_label.dart';
 
-/// Date-by-date max weight, best set and volume of one exercise.
+/// Date-by-date max weight, best set and volume of one exercise over the last
+/// 30 days.
 class ExerciseHistoryScreen extends ConsumerWidget {
   const ExerciseHistoryScreen({super.key, required this.id});
 
@@ -15,20 +17,23 @@ class ExerciseHistoryScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final exercise = ref.watch(exerciseByIdProvider(id)).value;
-    final history = ref.watch(workoutHistoryProvider);
+    final history = ref.watch(recentWorkoutHistoryProvider);
     return Scaffold(
       appBar: AppBar(title: Text(exercise?.name ?? 'Exercise history')),
       body: history.when(
         data: (sessions) {
           final entries = exerciseProgress(sessions, id);
           if (entries.isEmpty) {
-            return const Center(child: Text('No sets logged yet'));
+            return const Center(
+              child: Text('No sets logged in the last 30 days'),
+            );
           }
           final record = entries
               .map((entry) => entry.maxWeightKg)
               .reduce((a, b) => a > b ? a : b);
           return ListView(
             children: [
+              const RecentWindowLabel(),
               ListTile(
                 leading: const Icon(Icons.emoji_events_outlined),
                 title: Text('Top weight: ${formatKg(record)}'),

@@ -97,6 +97,28 @@ void main() {
     },
   );
 
+  test('hints still come from workouts older than 30 days', () async {
+    final container = ProviderContainer(
+      overrides: [
+        workoutSessionRepositoryProvider.overrideWithValue(
+          FakeWorkoutSessionRepository(
+            sessions: [
+              previousSession('old', now.subtract(const Duration(days: 45)), {
+                '1': [set(60, 8)],
+              }),
+            ],
+          ),
+        ),
+        workoutClockProvider.overrideWithValue(() => now),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.listen(ghostValuesProvider(now), (_, _) {});
+
+    final ghosts = await container.read(ghostValuesProvider(now).future);
+    expect(ghosts.sets['1']!.single.weightKg, 60);
+  });
+
   test('60 cached sessions load hints under 200 ms and do not fill the draft', () async {
     final repository = FakeWorkoutSessionRepository(
       sessions: [
