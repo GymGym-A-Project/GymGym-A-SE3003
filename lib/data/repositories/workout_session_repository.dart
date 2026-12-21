@@ -16,10 +16,13 @@ abstract interface class WorkoutSessionRepository {
   void dispose();
 
   /// Current snapshot followed by updates, newest startedAt first, then id.
-  Stream<List<WorkoutSession>> watch();
+  ///
+  /// With [since], only sessions started at or after that moment are read.
+  Stream<List<WorkoutSession>> watch({DateTime? since});
 
-  /// Device cache only; must not wait for a network request.
-  Future<List<WorkoutSession>> getCached();
+  /// Device cache only; must not wait for a network request. [since] limits the
+  /// read as in [watch].
+  Future<List<WorkoutSession>> getCached({DateTime? since});
   Future<WorkoutSession?> get(String id);
   Future<void> save(WorkoutSession session);
   Future<void> delete(String id);

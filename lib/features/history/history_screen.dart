@@ -9,16 +9,17 @@ import '../../data/repositories/routine_providers.dart';
 import '../../data/repositories/workout_session_providers.dart';
 import 'exercise_progress.dart';
 import 'history_format.dart';
+import 'recent_window_label.dart';
 import 'workout_calendar.dart';
 import '../../core/widgets/sign_out_button.dart';
 
-/// Completed workouts, newest first, and the exercises performed in them.
-class HistoryScreen extends ConsumerWidget {
+/// Completed workouts of the last 30 days, newest first, the exercises performed
+/// in them, and a calendar of the whole history.
+class HistoryScreen extends StatelessWidget {
   const HistoryScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final history = ref.watch(workoutHistoryProvider);
+  Widget build(BuildContext context) {
     return DefaultTabController(
       length: 3,
       child: Scaffold(
@@ -33,23 +34,65 @@ class HistoryScreen extends ConsumerWidget {
             ],
           ),
         ),
-        body: history.when(
-          data: (sessions) => sessions.isEmpty
-              ? const Center(child: Text('No completed workouts yet'))
-              : TabBarView(
-                  children: [
-                    _SessionList(sessions),
-                    _ExerciseList(sessions),
-                    WorkoutCalendar(sessions),
-                  ],
-                ),
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, _) => Center(child: Text('Could not load: $error')),
+        // Tabs are built when first shown, so the whole history is only read
+        // once the calendar is opened.
+        body: const TabBarView(
+          children: [
+            _RecentTab(_SessionList.new),
+            _RecentTab(_ExerciseList.new),
+            _CalendarTab(),
+          ],
         ),
       ),
     );
   }
 }
+
+class _RecentTab extends ConsumerWidget {
+  const _RecentTab(this.builder);
+
+  final Widget Function(List<WorkoutSession> sessions) builder;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => ref
+      .watch(recentWorkoutHistoryProvider)
+      .when(
+        data: (sessions) => sessions.isEmpty
+            ? const Center(
+                child: Text('No completed workouts in the last 30 days'),
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const RecentWindowLabel(),
+                  Expanded(child: builder(sessions)),
+                ],
+              ),
+        loading: _loading,
+        error: _error,
+      );
+}
+
+/// Previous months stay available, so this tab needs every session.
+class _CalendarTab extends ConsumerWidget {
+  const _CalendarTab();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => ref
+      .watch(workoutHistoryProvider)
+      .when(
+        data: (sessions) => sessions.isEmpty
+            ? const Center(child: Text('No completed workouts yet'))
+            : WorkoutCalendar(sessions),
+        loading: _loading,
+        error: _error,
+      );
+}
+
+Widget _loading() => const Center(child: CircularProgressIndicator());
+
+Widget _error(Object error, StackTrace _) =>
+    Center(child: Text('Could not load: $error'));
 
 /// Exercise names from the catalog; an id stays readable while it loads.
 Map<String, String> _exerciseNames(WidgetRef ref) => {

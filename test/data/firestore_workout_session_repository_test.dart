@@ -159,6 +159,24 @@ void main() {
     expect(sessions.map((session) => session.id), ['b', 'c', 'a']);
   });
 
+  test('since keeps the session on the bound and drops older ones', () async {
+    final since = DateTime.utc(2026, 11, 10);
+    for (final (id, start) in [
+      ('today', DateTime.utc(2026, 12, 10)),
+      ('edge', since),
+      ('just-before', since.subtract(const Duration(milliseconds: 1))),
+      ('day-31', DateTime.utc(2026, 11, 9)),
+    ]) {
+      await repository.save(_session(id, startedAt: start));
+    }
+
+    List<String> ids(List<WorkoutSession> sessions) =>
+        sessions.map((session) => session.id).toList();
+    expect(ids(await repository.watch(since: since).first), ['today', 'edge']);
+    expect(ids(await repository.getCached(since: since)), ['today', 'edge']);
+    expect(await repository.getCached(), hasLength(4));
+  });
+
   test('watch emits later changes', () async {
     final ids = repository.watch().map(
       (sessions) => sessions.map((session) => session.id).toList(),

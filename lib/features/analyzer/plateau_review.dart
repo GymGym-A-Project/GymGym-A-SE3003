@@ -20,9 +20,9 @@ abstract interface class PlateauRuleEngine {
 final plateauRuleEngineProvider = Provider<PlateauRuleEngine?>(
   (ref) => const AppPlateauRules(),
 );
-final plateauClockProvider = Provider<DateTime Function()>(
-  (ref) => DateTime.now,
-);
+
+/// The same clock bounds the 30-day query, so both always agree on "now".
+final plateauClockProvider = workoutClockProvider;
 
 class PlateauFinding {
   PlateauFinding({
@@ -54,7 +54,7 @@ PlateauReview buildPlateauReview({
   required DateTime now,
   required PlateauRuleEngine? engine,
 }) {
-  final start = now.subtract(const Duration(days: 30));
+  final start = now.subtract(recentWorkoutWindow);
   final window =
       sessions
           .where(
@@ -124,7 +124,7 @@ final plateauReviewProvider = FutureProvider.autoDispose<PlateauReview>((
 ) async {
   final engine = ref.watch(plateauRuleEngineProvider);
   final now = ref.watch(plateauClockProvider)().toUtc();
-  final sessions = await ref.watch(workoutSessionListProvider.future);
+  final sessions = await ref.watch(recentWorkoutSessionListProvider.future);
   final catalog = await ref.watch(exerciseCatalogProvider.future);
   return buildPlateauReview(
     sessions: sessions,

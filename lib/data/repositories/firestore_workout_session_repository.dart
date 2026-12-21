@@ -22,34 +22,40 @@ class FirestoreWorkoutSessionRepository implements WorkoutSessionRepository {
   @override
   void dispose() => unawaited(_failures.close());
 
-  @override
-  Stream<List<WorkoutSession>> watch() => _workouts
-      .orderBy('startedAt', descending: true)
-      .snapshots()
-      .map((snapshot) {
-        final sessions = [
-          for (final document in snapshot.docs) _fromDocument(document.data()),
-        ];
-        // Breaks ties by id here, so the query needs no composite index.
-        sessions.sort((a, b) {
-          final time = b.startedAt.compareTo(a.startedAt);
-          return time == 0 ? a.id.compareTo(b.id) : time;
-        });
-        return List.unmodifiable(sessions);
-      });
+  /// The date bound is part of the query, so older documents are never read.
+  Query<Map<String, dynamic>> _newestFirst(DateTime? since) {
+    final sessions = since == null
+        ? _workouts
+        : _workouts.where(
+            'startedAt',
+            isGreaterThanOrEqualTo: Timestamp.fromDate(since),
+          );
+    return sessions.orderBy('startedAt', descending: true);
+  }
 
-  @override
-  Future<List<WorkoutSession>> getCached() async {
-    final snapshot = await _workouts
-        .orderBy('startedAt', descending: true)
-        .get(const GetOptions(source: Source.cache));
-    final sessions = snapshot.docs.map((d) => _fromDocument(d.data())).toList()
-      ..sort((a, b) {
-        final time = b.startedAt.compareTo(a.startedAt);
-        return time == 0 ? a.id.compareTo(b.id) : time;
-      });
+  static List<WorkoutSession> _fromSnapshot(
+    QuerySnapshot<Map<String, dynamic>> snapshot,
+  ) {
+    final sessions = [
+      for (final document in snapshot.docs) _fromDocument(document.data()),
+    ];
+    // Breaks ties by id here, so the query needs no composite index.
+    sessions.sort((a, b) {
+      final time = b.startedAt.compareTo(a.startedAt);
+      return time == 0 ? a.id.compareTo(b.id) : time;
+    });
     return List.unmodifiable(sessions);
   }
+
+  @override
+  Stream<List<WorkoutSession>> watch({DateTime? since}) =>
+      _newestFirst(since).snapshots().map(_fromSnapshot);
+
+  @override
+  Future<List<WorkoutSession>> getCached({DateTime? since}) async =>
+      _fromSnapshot(
+        await _newestFirst(since).get(const GetOptions(source: Source.cache)),
+      );
 
   @override
   Future<WorkoutSession?> get(String id) async {
