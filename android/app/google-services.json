@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "45354610270-3odeqqdtvog99sa7hsk5okmk6qhssohe.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.gymgyma.gymgym_a",
+            "certificate_hash": "982b45b05daaf8c1c65ddc3904ace3b51072b595"
+          }
+        },
+        {
           "client_id": "45354610270-8fvm43vnrgp04sgn8hvnmsd7iqp92ntc.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
