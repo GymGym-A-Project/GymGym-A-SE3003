@@ -10,6 +10,9 @@ abstract interface class RoutineRepository {
   Stream<List<Routine>> watch();
 
   /// Returns null when the routine does not exist in this scope.
+  ///
+  /// Throws when the store cannot tell, for example when the device is offline
+  /// and the routine is not cached.
   Future<Routine?> get(String id);
 
   /// Creates or replaces a routine by id, preserving its item order and metadata.

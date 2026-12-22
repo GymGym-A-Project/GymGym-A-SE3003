@@ -5,6 +5,7 @@ import 'package:gymgym_a/data/models/set_entry.dart';
 import 'package:gymgym_a/data/models/workout_session.dart';
 import 'package:gymgym_a/data/repositories/firestore_workout_session_repository.dart';
 import 'package:gymgym_a/data/repositories/workout_session_repository.dart';
+import 'package:mock_exceptions/mock_exceptions.dart';
 
 final _startedAt = DateTime.utc(2026, 11, 10, 18, 0, 5, 250);
 final _finishedAt = DateTime.utc(2026, 11, 10, 19, 2, 30);
@@ -118,6 +119,22 @@ void main() {
 
   test('get returns null for an unknown id', () async {
     expect(await repository.get('nope'), isNull);
+  });
+
+  test('get throws when Firestore cannot tell whether the id exists', () async {
+    final document = firestore.doc('users/user-a/workouts/w1');
+    whenCalling(Invocation.method(#get, [null]))
+        .on(document)
+        .thenThrow(
+          FirebaseException(plugin: 'cloud_firestore', code: 'unavailable'),
+        );
+
+    await expectLater(
+      repository.get('w1'),
+      throwsA(
+        isA<FirebaseException>().having((e) => e.code, 'code', 'unavailable'),
+      ),
+    );
   });
 
   test('the document has exactly the keys the rules allow', () async {

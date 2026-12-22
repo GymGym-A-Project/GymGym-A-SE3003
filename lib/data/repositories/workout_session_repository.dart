@@ -23,6 +23,11 @@ abstract interface class WorkoutSessionRepository {
   /// Device cache only; must not wait for a network request. [since] limits the
   /// read as in [watch].
   Future<List<WorkoutSession>> getCached({DateTime? since});
+
+  /// Returns null when the session does not exist in this scope.
+  ///
+  /// Throws when the store cannot tell, for example when the device is offline
+  /// and the session is not cached.
   Future<WorkoutSession?> get(String id);
   Future<void> save(WorkoutSession session);
   Future<void> delete(String id);

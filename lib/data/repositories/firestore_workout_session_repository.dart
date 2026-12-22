@@ -59,15 +59,9 @@ class FirestoreWorkoutSessionRepository implements WorkoutSessionRepository {
 
   @override
   Future<WorkoutSession?> get(String id) async {
-    try {
-      final document = await _workouts.doc(id).get();
-      final data = document.data();
-      return data == null ? null : _fromDocument(data);
-    } on FirebaseException catch (error) {
-      // Offline and not in the cache, so the session is unknown on this device.
-      if (error.code == 'unavailable') return null;
-      rethrow;
-    }
+    final document = await _workouts.doc(id).get();
+    final data = document.data();
+    return data == null ? null : _fromDocument(data);
   }
 
   @override

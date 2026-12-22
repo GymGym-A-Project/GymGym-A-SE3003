@@ -5,6 +5,7 @@ import 'package:gymgym_a/data/models/routine.dart';
 import 'package:gymgym_a/data/models/routine_item.dart';
 import 'package:gymgym_a/data/repositories/firestore_routine_repository.dart';
 import 'package:gymgym_a/data/repositories/routine_repository.dart';
+import 'package:mock_exceptions/mock_exceptions.dart';
 
 final _updatedAt = DateTime.utc(2026, 11, 7, 12, 30, 15, 250);
 
@@ -44,6 +45,22 @@ void main() {
 
   test('get returns null for an unknown id', () async {
     expect(await repository.get('nope'), isNull);
+  });
+
+  test('get throws when Firestore cannot tell whether the id exists', () async {
+    final document = firestore.doc('users/user-a/routines/r1');
+    whenCalling(Invocation.method(#get, [null]))
+        .on(document)
+        .thenThrow(
+          FirebaseException(plugin: 'cloud_firestore', code: 'unavailable'),
+        );
+
+    await expectLater(
+      repository.get('r1'),
+      throwsA(
+        isA<FirebaseException>().having((e) => e.code, 'code', 'unavailable'),
+      ),
+    );
   });
 
   test('save replaces a routine with the same id', () async {
