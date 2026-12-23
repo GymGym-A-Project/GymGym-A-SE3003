@@ -2,7 +2,7 @@
 
 - **Maintained by:** Berat Kaan Akcan (`230717052` — Quality and Test Lead)
 - **Baseline:** M2 Project Plan Baseline Report (submitted 01.11.2026), acceptance criteria per Work Package
-- **Last reviewed:** 22.12.2026 for the automated part of the final regression (`main` @ `071e002`), the WP-07 evidence from #71 and the manual Android results from #72. QA-WP08-01 and QA-WP08-03 are still waiting for acceptance results, so the coverage totals below retain the dated M3 snapshot.
+- **Last reviewed:** 24.12.2026 for the final regression, on the code of PR #78 (`38a813d`, `main` @ `81e5a89` plus the calendar day tap).
 - **Related:** [Definition of Done (`docs/definition-of-done.md`)](definition-of-done.md) · [Firebase, Auth & Domain Contract (`docs/firebase-auth-and-domain.md`)](firebase-auth-and-domain.md) · [Week 3 Spike Summary (`docs/spike-summary.md`)](spike-summary.md)
 
 This checklist turns each M2 acceptance criterion into one or more test cases. Each row says how the case is checked and whether that check exists today. It is the reference for DoD item **(b)** (emulator acceptance) and item **(d)** (tests pass).
@@ -23,6 +23,7 @@ This checklist turns each M2 acceptance criterion into one or more test cases. E
 | Status | Meaning |
 | :--- | :--- |
 | **Automated ✅** | An automated test in the repository covers the case and passes. *(local)* means it passes locally but does **not** run in CI yet. |
+| **Measured ✅** | A performance target was met in a dated run on a device or emulator. The row gives the result and its limits. |
 | **Manual** | The feature exists. The case is checked by hand on an emulator or device and recorded in the [test-run log](#test-run-log-m3). |
 | **Not yet implemented — Sprint N** | The feature or the test does not exist yet. *N* is the sprint planned in the M2 baseline. |
 
@@ -30,26 +31,29 @@ This checklist turns each M2 acceptance criterion into one or more test cases. E
 
 **CI** ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) runs `analyze-and-test` (format, fatal-info analysis and Flutter tests), `firestore-rules` (rules tests against the Firestore emulator), and `functions` (Node proxy tests). Device integration, HTTP emulator smoke tests and live Gemini latency measurements still run locally.
 
-## Coverage summary (M3 snapshot)
+## Coverage summary
 
-All rows were reviewed for M3 on 19.11.2026 against `main` @ `edc3c0b`. WP-04 and WP-06 rows now
-point to the tests merged in PRs #43, #44, #48, #49 and #50; the WP-05 and US-14 rows were updated by
-the logger and proxy PRs (#51, #52, #53). This table is coverage. Which suites were rerun, and when,
-is recorded in the dated test-run log below.
+All 52 rows were reviewed on 24.12.2026 for the final regression. This table is coverage. Which suites were rerun, and when, is recorded in the dated [test-run log](#test-run-log-m3).
 
-| WP | Sprint | Test cases | Automated ✅ | Manual | Not yet implemented |
+| WP | Sprint | Test cases | Automated or measured ✅ | Manual, passed | Not yet implemented |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| WP-01 | 1 | 8 | 5 | 1 | 2 |
+| WP-01 | 1 | 8 | 6 | 1 | 1 |
 | WP-02 | 1 | 8 | 6 | 2 | 0 |
 | WP-03 | 1 | 7 | 6 | 1 | 0 |
 | WP-04 | 1 | 7 | 7 | 0 | 0 |
 | WP-05 | 2 | 6 | 6 | 0 | 0 |
-| WP-06 | 2 | 4 | 3 | 0 | 1 |
-| WP-07 | 3 | 9 | 4 | 0 | 5 |
-| WP-08 | 4 | 3 | 0 | 0 | 3 |
-| **Total** | | **52** | **37** | **4** | **11** |
+| WP-06 | 2 | 4 | 4 | 0 | 0 |
+| WP-07 | 3 | 9 | 9 | 0 | 0 |
+| WP-08 | 4 | 3 | 2 | 1 | 0 |
+| **Total** | | **52** | **46** | **5** | **1** |
 
-M3 regression on 19.11.2026 (`main` @ `edc3c0b`): `flutter test` 189/189, Firestore rules tests 4/4 and `npm test` in `functions/` 11/11 passing. The Android integration suites were run on the emulator by Doğukan Direksiz (routine repository, 1/1) and Çağatay Oruk (logger, ghost values and the M3 demo); the QA workstation has no Android emulator. The 4 manual WP-04 rows passed on 19.11.2026. Details are in the [test-run log](#test-run-log-m3).
+At M3 (19.11.2026) the totals were 37 automated, 4 manual and 11 not yet implemented.
+
+**Still open:**
+
+- **QA-WP01-02 (iOS):** not implemented. It depends on the instructor's decision on Android-only scope (CR-03 / D-1).
+- **Physical phone:** the release APK has not been checked end to end on a phone.
+- **Known limits:** the live 30-day query was over 50 ms in 1 of 4 runs on a phone (QA-WP06-04), and 2 of 10 AI answers were fallbacks with no recorded cause (QA-WP07-02).
 
 ---
 
@@ -127,6 +131,8 @@ M3 regression on 19.11.2026 (`main` @ `edc3c0b`): `flutter test` 189/189, Firest
 
 > **PO decision D-4 (WP-06, #21, 19.11.2026):** "chronological order" means **newest first**: sessions are ordered by `startedAt` descending, with the session ID breaking ties. QA-WP06-01 and QA-WP06-02 test this order.
 
+> **PO decision D-7 (WP-06, #70, 24.12.2026):** the History lists (Sessions, By exercise), the exercise history and the Analyzer cover the **last 30 days**. The calendar and the previous-set hints (ghost values) use the **whole history**. Older workouts are opened from the calendar (QA-WP08-01).
+
 ## WP-07 — Plateau analyzer & AI explanation (Sprint 3)
 
 | Test ID | Criterion | Type | How to run / perform | Covering test | Status |
@@ -145,9 +151,9 @@ M3 regression on 19.11.2026 (`main` @ `edc3c0b`): `flutter test` 189/189, Firest
 
 | Test ID | Criterion | Type | How to run / perform | Covering test | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| QA-WP08-01 | The calendar highlights every workout day in the selected month, including the first and last day of the month and days with several workouts. | widget | — | — | Not yet implemented — Sprint 4 |
+| QA-WP08-01 | The calendar highlights every workout day in the selected month, including the first and last day of the month and days with several workouts. Tapping a highlighted day opens the workouts of that day (#25). | widget, manual-emulator | `flutter test test/features/history/`. On Android: History → Calendar; check the 1st and last day, a day with 2 workouts and the month arrows, then tap a workout day and an empty day. | `workout_calendar_test.dart`: `workoutsByDay` groups the workouts of the first/last day and of days with several workouts, ignores unfinished workouts and other months, uses the local day; widgets "highlights every workout day of the selected month", "the arrows switch months and their workout days", "a leap-year February shows 29 days" (PR #68). `history_screen_test.dart`, group "tapping a calendar day": a workout older than 30 days, several workouts on one day, days without a completed workout, screen-reader buttons (PR #78) | Automated ✅ (widget); Android PO acceptance of the highlighting passed 24.12.2026. The day tap (PR #78) passed on the Android emulator with fake data; its PO acceptance is open |
 | QA-WP08-02 | Google Sign-In works on the emulator: first sign-in creates the user, a returning user keeps the same UID, and cancelling the picker shows no error. | manual-emulator, integration | Android build with registered SHA-1; see PR #64 | `google_sign_in` and repository/widget tests are merged in #64; PR records live Android phone sign-in on 19.11.2026 | Manual; passed 22.12.2026 by Mehmet Egemen Karagöz (#72), Android emulator API 37, `main` @ `8baf829` with the SHA-1 from PR #76: first sign-in, cancelled picker and returning user with the same UID. Earlier phone sign-in evidence is in #64 |
-| QA-WP08-03 | Any of the 3 starter routines (PPL, Upper/Lower, Full Body) is copied with one tap into the user's routines as an independent, editable copy. | widget, Firestore rules | — | Partial: `firestore.rules.test.js` accepts `source: 'starter:ppl'`. | Not yet implemented — Sprint 4 |
+| QA-WP08-03 | Any of the 3 starter routines (PPL, Upper/Lower, Full Body) is copied with one tap into the user's routines as an independent, editable copy. | widget, Firestore rules, manual-emulator | `flutter test test/features/routines/starter_programs_test.dart`; rules: see [How to run tests](#how-to-run-tests). On Android: Routines → Starter programs → add each program, then rename and edit one copy. | `starter_programs_test.dart`: data tests (3 programs, every exercise in the catalog and fits its day, fresh ids and next orders); widgets "one tap adds every day of a program after existing routines", "a program added twice gives two independent copies" (editing one copy leaves the other and the program unchanged), "an added routine opens like any other routine" (PR #69). `firestore.rules.test.js` accepts `source: 'starter:ppl'`. | Automated ✅ (widget, rules); Android PO acceptance passed 24.12.2026 (see test-run log) |
 
 ---
 
@@ -242,3 +248,5 @@ Add one row per regression or acceptance run. "Results" lists pass/total per sui
 | 22.12.2026 | `main` (`071e002`) | Berat Kaan Akcan | Final regression, automated part: suites 1, 2, 3 & 4 | 1: 264/264; format and `flutter analyze --fatal-infos` clean. 2: 4/4. 4: 11/11. 3, on the Android emulator (API 37, x86_64) with local Auth/Firestore emulators: auth 1/1, logger 1/1, M3 demo flow 1/1 (`RUN_M3_DEMO=true`), ghost values 1/1 (profile), timings 2/2 in each of 4 profile runs, routine repository **failed in the first run, then passed 5 of 5 reruns**. Medians: catalog 8.8–22.2 ms; 30-day cache read 13.8–20.1 ms; live 30-day query 16.1–27.5 ms; ghost lookup 53.3 ms (60 sessions); offline finish 116 ms. The AI proxy suite was not rerun (no Gemini key on this workstation); see the evidence from #71 in the WP-07 rows. M: not run. | **Minor (provisional), open:** intermittent failure in `firestore_routine_repository_test.dart`: `repository.get()` returned null right after the server had confirmed the same routine. Seen in 1 of 6 runs; a temporary stress test of the same read passed 60/60 in one process and 36/36 across 12 cold starts. Cause not found. At this commit `get()` also returned null when Firestore reported `unavailable`, which hid the reason. PR #75 (merged) now reports that error instead; it does not claim to fix the cause. No screen calls this `get()`. |
 | 22.12.2026 | `fix/WP-04-routine-read` (`331d89e`, PR #75) | Berat Kaan Akcan | Read-error fix in the routine and workout repositories | 1: 266/266 (2 new tests); format and analysis clean. 3: routine repository 10/10 cold starts on the Android emulator (API 37, debug), run with the routine change only; the workout change is covered by unit tests. CI (suites 1, 2 & 4) passed on `main` @ `8baf829` after the merge. | The intermittent routine test failure above did not recur; its cause is still unknown. |
 | 22.12.2026 | `main` (`e155594` / `8baf829`) | Mehmet Egemen Karagöz | Manual Android QA: QA-WP01-01, QA-WP02-03, QA-WP02-07, QA-WP03-07 & QA-WP08-02 (`Medium_Phone` emulator, API 37, live `gymgym-a` project) | M: 5/5 passed. WP01-01: clean debug build installed and launched to `/auth`, no console or UI errors. WP02-03: session kept after `am force-stop` and `adb reboot`, opening on `/exercises`. WP02-07: wrong password, duplicate email, short password (form check) and airplane mode showed readable text, no raw `FirebaseAuthException` codes. WP03-07: `0025`, `0652`, `0043`, `0091`, `0031`, `0274` animated at 180×180 with readable attribution and EN/TR instructions. WP08-02 (`8baf829`): first Google sign-in created the user, cancelling the picker showed no error, and signing in again kept the same UID. Evidence: [comment on #72](https://github.com/GymGym-A-Project/GymGym-A-SE3003/issues/72#issuecomment-7963653006). | None observed. Emulator only; the release APK on a physical phone is still to be checked. |
+| 24.12.2026 | `docs/qa-wp08-acceptance` (= `main` `275defc` + checklist only) | Doğukan Direksiz | QA-WP08-01 and QA-WP08-03 PO acceptance; CR-04 set confirmation and Analyzer review (Android API 36, debug build, local Auth/Firestore emulators; device date set by hand to 1, 24 and 31 Dec) | 1: 258/258 · 2: 4/4 · 4: 11/11 · format/analyze clean (23.12.2026). M: 4/4 areas passed. Starter programs: PPL, Upper/Lower and Full Body each added with one tap (`source` `starter:*`, next `order`); a second Full Body copy got its own id; renaming and editing one copy left the other copy and the program unchanged; deleting it kept the other; an offline add showed at once, survived a force-stop (PID 4574 → 7888) and reached the server after reconnecting (`po-sp-01`…`po-sp-12`, `po-sp-04.mp4`, `firestore-after-offline.txt`). Calendar: 1, 24 (2 workouts) and 31 Dec highlighted, "3 workout days this month"; November empty; arrows switch months; an unfinished workout is not counted (`po-cal-01-month.png`, `po-cal-01-semantics.txt`). CR-04: empty ✓ shows "Enter valid kg and reps before completing this set."; a valid set turns green; a new set waits for ✓; ✓ on ghost values 60/8 saves them. Analyzer: Bench Press plateau card after 3 equal sessions; "Explain plateau" without a proxy shows "Library alternatives" with the advisory notice and 3 catalog alternatives, which open the exercise detail. Not run: empty-history Analyzer text (widget-tested), a progressing exercise, the offline retry, fallback timing and a live Gemini answer (#71). | None blocking. Minor UX: several workouts on one day look like one; the summary always says "Offline changes will sync" with "Retry saving workout", even after a server save. |
+| 24.12.2026 | `feat/WP-08-calendar-day-details` (`38a813d`, PR #78 = `main` `81e5a89` + the calendar day tap) | Berat Kaan Akcan | Final regression: suites 1, 2, 3 & 4 | 1: 270/270; format and `dart analyze --fatal-infos` clean. 2: passed in CI. 4: 11/11. 3, on the Android emulator (API 37, x86_64) with local Auth/Firestore emulators (demo project): auth 1/1, routine repository 1/1, logger 1/1, M3 demo flow 1/1 (debug); ghost values 1/1, timings 2/2 (profile, one run each). Medians of 10 samples: catalog 15.2 ms; 30-day cache read 29.3 ms; live 30-day query 35.3 ms; ghost lookup 76.5 ms (60 sessions). Offline finish 398 ms. The calendar day tap also passed a temporary device test with fake data. The AI proxy suite was not rerun (no Gemini key on this workstation; evidence in #71). M: not rerun; see the rows of 22.12 and 24.12. | None observed. The intermittent routine test failure of 22.12 did not recur; its cause is still unknown. The workstation was under load, so the medians are not comparable with the runs of 22.12. |
