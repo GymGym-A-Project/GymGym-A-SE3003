@@ -83,7 +83,16 @@ class _CalendarTab extends ConsumerWidget {
       .when(
         data: (sessions) => sessions.isEmpty
             ? const Center(child: Text('No completed workouts yet'))
-            : WorkoutCalendar(sessions),
+            : WorkoutCalendar(
+                sessions,
+                onDayTap: (workouts) => showModalBottomSheet<void>(
+                  context: context,
+                  isScrollControlled: true,
+                  useSafeArea: true,
+                  showDragHandle: true,
+                  builder: (_) => _DayWorkouts(workouts),
+                ),
+              ),
         loading: _loading,
         error: _error,
       );
@@ -100,6 +109,57 @@ Map<String, String> _exerciseNames(WidgetRef ref) => {
     exercise.id: exercise.name,
 };
 
+/// Routine names by id; a deleted routine is missing.
+Map<String, String> _routineNames(WidgetRef ref) => {
+  for (final routine in ref.watch(routineListProvider).value ?? [])
+    routine.id: routine.name,
+};
+
+/// Every workout of one calendar day. A single workout starts expanded.
+class _DayWorkouts extends ConsumerWidget {
+  const _DayWorkouts(this.sessions);
+
+  final List<WorkoutSession> sessions;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final names = _exerciseNames(ref);
+    final routines = _routineNames(ref);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: Semantics(
+            header: true,
+            child: Text(
+              formatDay(sessions.first.startedAt),
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ),
+        ),
+        Flexible(
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              for (final session in sessions)
+                _SessionTile(
+                  session,
+                  title: TimeOfDay.fromDateTime(session.startedAt.toLocal())
+                      .format(context),
+                  routineName: routines[session.routineId],
+                  exerciseNames: names,
+                  initiallyExpanded: sessions.length == 1,
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _SessionList extends ConsumerWidget {
   const _SessionList(this.sessions);
 
@@ -108,16 +168,14 @@ class _SessionList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final names = _exerciseNames(ref);
-    final routines = {
-      for (final routine in ref.watch(routineListProvider).value ?? [])
-        routine.id: routine.name,
-    };
+    final routines = _routineNames(ref);
     return ListView.builder(
       itemCount: sessions.length,
       itemBuilder: (context, index) {
         final session = sessions[index];
         return _SessionTile(
           session,
+          title: formatDay(session.startedAt),
           routineName: routines[session.routineId],
           exerciseNames: names,
           key: ValueKey('session-${session.id}'),
@@ -131,15 +189,19 @@ class _SessionTile extends StatelessWidget {
   const _SessionTile(
     this.session, {
     super.key,
+    required this.title,
     required this.routineName,
     required this.exerciseNames,
+    this.initiallyExpanded = false,
   });
 
   final WorkoutSession session;
+  final String title;
 
   /// Null once the routine has been deleted.
   final String? routineName;
   final Map<String, String> exerciseNames;
+  final bool initiallyExpanded;
 
   @override
   Widget build(BuildContext context) {
@@ -147,7 +209,8 @@ class _SessionTile extends StatelessWidget {
     final duration = session.finishedAt!.difference(session.startedAt);
     final theme = Theme.of(context);
     return ExpansionTile(
-      title: Text(formatDay(session.startedAt)),
+      initiallyExpanded: initiallyExpanded,
+      title: Text(title),
       subtitle: Text(
         [
           routineName ?? 'Workout',
