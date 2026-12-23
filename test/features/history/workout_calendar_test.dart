@@ -42,34 +42,52 @@ Future<void> _pumpCalendar(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [calendarClockProvider.overrideWithValue(() => now)],
-      child: MaterialApp(home: Scaffold(body: WorkoutCalendar(sessions))),
+      child: MaterialApp(
+        home: Scaffold(body: WorkoutCalendar(sessions, onDayTap: (_) {})),
+      ),
     ),
   );
 }
 
 void main() {
-  group('workoutCountsByDay', () {
-    test('counts completed workouts per day, including the first and last '
+  group('workoutsByDay', () {
+    Map<int, List<String>> idsByDay(
+      List<WorkoutSession> sessions,
+      int year,
+      int month,
+    ) => workoutsByDay(
+      sessions,
+      year,
+      month,
+    ).map((day, workouts) => MapEntry(day, [for (final w in workouts) w.id]));
+
+    test('groups completed workouts per day, including the first and last '
         'day and days with several workouts', () {
-      expect(workoutCountsByDay(_sessions, 2026, 11), {1: 1, 15: 2, 30: 1});
+      expect(idsByDay(_sessions, 2026, 11), {
+        1: ['first'],
+        15: ['morning', 'evening'],
+        30: ['last'],
+      });
     });
 
     test('ignores unfinished workouts and other months', () {
-      final counts = workoutCountsByDay(_sessions, 2026, 11);
-      expect(counts.containsKey(20), isFalse);
-      expect(workoutCountsByDay(_sessions, 2026, 10), {31: 1});
-      expect(workoutCountsByDay(_sessions, 2026, 12), {1: 1});
-      expect(workoutCountsByDay(_sessions, 2025, 11), isEmpty);
+      final days = idsByDay(_sessions, 2026, 11);
+      expect(days.containsKey(20), isFalse);
+      expect(idsByDay(_sessions, 2026, 10), {
+        31: ['october'],
+      });
+      expect(idsByDay(_sessions, 2026, 12), {
+        1: ['december'],
+      });
+      expect(idsByDay(_sessions, 2025, 11), isEmpty);
     });
 
     test('uses the local day a UTC timestamp falls on', () {
       final local = DateTime(2026, 11, 30, 23, 30);
-      final counts = workoutCountsByDay(
-        [_session('utc', local.toUtc())],
-        2026,
-        11,
-      );
-      expect(counts, {30: 1});
+      final days = idsByDay([_session('utc', local.toUtc())], 2026, 11);
+      expect(days, {
+        30: ['utc'],
+      });
     });
   });
 

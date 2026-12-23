@@ -36,7 +36,7 @@ class ExerciseHistoryScreen extends ConsumerWidget {
               const RecentWindowLabel(),
               ListTile(
                 leading: const Icon(Icons.emoji_events_outlined),
-                title: Text('Top weight: ${formatKg(record)}'),
+                title: Text('Top weight (30 days): ${formatKg(record)}'),
                 subtitle: Text(
                   entries.length == 1
                       ? '1 session'

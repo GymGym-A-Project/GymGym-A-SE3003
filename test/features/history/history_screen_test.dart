@@ -265,6 +265,92 @@ void main() {
     expect(find.byType(WorkoutCalendar), findsOneWidget);
   });
 
+  group('tapping a calendar day', () {
+    Future<void> openCalendar(
+      WidgetTester tester,
+      List<WorkoutSession> sessions,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(400, 900);
+      addTearDown(tester.view.reset);
+      await _pumpHistory(tester, sessions: sessions);
+      await tester.tap(find.text('Calendar'));
+      await tester.pumpAndSettle();
+    }
+
+    Finder inSheet(Finder finder) =>
+        find.descendant(of: find.byType(BottomSheet), matching: finder);
+
+    testWidgets('opens the sets of a workout older than 30 days', (
+      tester,
+    ) async {
+      await openCalendar(tester, [_oldSession]);
+      await tester.tap(find.byTooltip('Previous month'));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('calendar-day-5')));
+      await tester.pumpAndSettle();
+
+      expect(inSheet(find.text('5 Oct 2026')), findsOneWidget);
+      expect(inSheet(find.text('Lat Pulldown')), findsOneWidget);
+      expect(inSheet(find.text('Set 1: 50 kg × 10')), findsOneWidget);
+      expect(inSheet(find.text('Duration: 1 h 00 min')), findsOneWidget);
+    });
+
+    testWidgets('lists every workout of that day and no other', (tester) async {
+      final evening = WorkoutSession(
+        id: 'evening',
+        routineId: 'push',
+        startedAt: DateTime(2026, 11, 3, 20, 30),
+        finishedAt: DateTime(2026, 11, 3, 21),
+        exercises: [
+          WorkoutExercise(exerciseId: '2', sets: [_set(50, 10)]),
+        ],
+      );
+      await openCalendar(tester, [evening, ..._sessions]);
+      await tester.tap(find.byKey(const ValueKey('calendar-day-3')));
+      await tester.pumpAndSettle();
+
+      expect(inSheet(find.byType(ExpansionTile)), findsNWidgets(2));
+      expect(inSheet(find.text('8:30 PM')), findsOneWidget);
+      expect(inSheet(find.text('6:00 PM')), findsOneWidget);
+
+      // Several workouts start collapsed; each one opens its own sets.
+      expect(inSheet(find.text('Set 1: 60 kg × 8')), findsNothing);
+      await tester.tap(inSheet(find.text('6:00 PM')));
+      await tester.pumpAndSettle();
+      expect(inSheet(find.text('Set 1: 60 kg × 8')), findsOneWidget);
+    });
+
+    testWidgets('does nothing without a completed workout', (tester) async {
+      await openCalendar(tester, _sessions);
+      // An empty day and the day of the unfinished workout.
+      for (final day in [4, 12]) {
+        await tester.tap(find.byKey(ValueKey('calendar-day-$day')));
+        await tester.pumpAndSettle();
+        expect(find.byType(BottomSheet), findsNothing);
+      }
+    });
+
+    testWidgets('is offered to screen readers on workout days only', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await openCalendar(tester, _sessions);
+
+      expect(
+        tester.getSemantics(
+          find.bySemanticsLabel('3 November 2026, 1 workout'),
+        ),
+        isSemantics(isButton: true, hasTapAction: true),
+      );
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('4 November 2026')),
+        isSemantics(isButton: false, hasTapAction: false),
+      );
+      semantics.dispose();
+    });
+  });
+
   testWidgets('exercise history leaves out sets older than 30 days', (
     tester,
   ) async {
@@ -292,7 +378,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('Top weight: 65 kg'), findsOneWidget);
+    expect(find.text('Top weight (30 days): 65 kg'), findsOneWidget);
     expect(find.text('2 sessions'), findsOneWidget);
 
     final newer = find.byKey(const ValueKey('entry-w2'));

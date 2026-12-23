@@ -28,28 +28,31 @@ const _monthNames = [
 const _weekdays = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 /// Completed workouts per local calendar day of [year]/[month], keyed by the
-/// day of the month. A session belongs to the day it started on.
-Map<int, int> workoutCountsByDay(
+/// day of the month and in the order of [sessions]. A session belongs to the
+/// day it started on.
+Map<int, List<WorkoutSession>> workoutsByDay(
   Iterable<WorkoutSession> sessions,
   int year,
   int month,
 ) {
-  final counts = <int, int>{};
+  final days = <int, List<WorkoutSession>>{};
   for (final session in sessions) {
     if (session.finishedAt == null) continue;
     final start = session.startedAt.toLocal();
     if (start.year != year || start.month != month) continue;
-    counts.update(start.day, (count) => count + 1, ifAbsent: () => 1);
+    days.putIfAbsent(start.day, () => []).add(session);
   }
-  return counts;
+  return days;
 }
 
 /// Month grid (Monday first) that highlights every day with a completed
-/// workout. The arrows move one month back or forward.
+/// workout. The arrows move one month back or forward; tapping a highlighted
+/// day passes its workouts to [onDayTap].
 class WorkoutCalendar extends ConsumerStatefulWidget {
-  const WorkoutCalendar(this.sessions, {super.key});
+  const WorkoutCalendar(this.sessions, {super.key, required this.onDayTap});
 
   final List<WorkoutSession> sessions;
+  final ValueChanged<List<WorkoutSession>> onDayTap;
 
   @override
   ConsumerState<WorkoutCalendar> createState() => _WorkoutCalendarState();
@@ -72,15 +75,11 @@ class _WorkoutCalendarState extends ConsumerState<WorkoutCalendar> {
   Widget build(BuildContext context) {
     final colors = GymColors.of(context);
     final theme = Theme.of(context);
-    final counts = workoutCountsByDay(
-      widget.sessions,
-      _month.year,
-      _month.month,
-    );
+    final days = workoutsByDay(widget.sessions, _month.year, _month.month);
     final daysInMonth = DateTime(_month.year, _month.month + 1, 0).day;
     final leading = DateTime(_month.year, _month.month).weekday - 1;
     final monthName = '${_monthNames[_month.month - 1]} ${_month.year}';
-    final workoutDays = counts.length;
+    final workoutDays = days.length;
 
     return ListView(
       padding: const EdgeInsets.all(Gap.screen),
@@ -132,8 +131,12 @@ class _WorkoutCalendarState extends ConsumerState<WorkoutCalendar> {
               _DayCell(
                 key: ValueKey('calendar-day-$day'),
                 day: day,
-                workouts: counts[day] ?? 0,
+                workouts: days[day]?.length ?? 0,
                 label: '$day ${_monthNames[_month.month - 1]} ${_month.year}',
+                onTap: switch (days[day]) {
+                  final workouts? => () => widget.onDayTap(workouts),
+                  null => null,
+                },
               ),
           ],
         ),
@@ -156,11 +159,15 @@ class _DayCell extends StatelessWidget {
     required this.day,
     required this.workouts,
     required this.label,
+    required this.onTap,
   });
 
   final int day;
   final int workouts;
   final String label;
+
+  /// Null on a day without workouts.
+  final VoidCallback? onTap;
 
   bool get highlighted => workouts > 0;
 
@@ -174,20 +181,24 @@ class _DayCell extends StatelessWidget {
     };
     return Semantics(
       label: semantics,
+      button: highlighted,
+      onTap: onTap,
       excludeSemantics: true,
       child: Padding(
         padding: const EdgeInsets.all(Gap.xs),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: highlighted ? colors.kor : null,
-          ),
-          child: Center(
-            child: Text(
-              '$day',
-              style: TextStyle(
-                color: highlighted ? colors.onKor : colors.text,
-                fontWeight: highlighted ? FontWeight.w700 : null,
+        child: Material(
+          shape: const CircleBorder(),
+          color: highlighted ? colors.kor : Colors.transparent,
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onTap,
+            child: Center(
+              child: Text(
+                '$day',
+                style: TextStyle(
+                  color: highlighted ? colors.onKor : colors.text,
+                  fontWeight: highlighted ? FontWeight.w700 : null,
+                ),
               ),
             ),
           ),
